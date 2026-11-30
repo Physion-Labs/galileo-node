@@ -130,8 +130,8 @@ paths:
         confirmed ready -- nothing is charged or submitted until it becomes
         `queued`. Retrieve it by ID until it reaches a terminal state.
 
-        The video may be at most 15 seconds and 50 MB, H.264/AVC, H.265/HEVC or VP9
-        in an MP4 container. The request body itself is capped at 2 MB, which only binds on
+        The video may be at most 15 seconds and 50 MiB, H.264/AVC, H.265/HEVC or VP9
+        in an MP4, MOV or WebM container. The request body itself is capped at 2 MB, which only binds on
         `b64_json` -- see `VideoRef`.
       tags: [Evaluations]
       requestBody:
@@ -414,7 +414,7 @@ paths:
       description: |
         Third of the three calls. Declares that the bytes have landed and hands
         the file to validation, which checks the container and codec (H.264/AVC,
-        H.265/HEVC or VP9 in MP4) and the duration.
+        H.265/HEVC or VP9 in MP4, MOV or WebM) and the duration.
 
         Validation is asynchronous: the status returned here is normally
         `processing`. Poll `GET /v1/videos/{video_id}` for the outcome. Calling
@@ -662,7 +662,7 @@ components:
             `avc1` (H.264), `hvc1` (H.265) or `av01` (AV1). ffprobe's spelling
             (`h264`, `hevc`, `av1`) is understood too.
 
-            Optional, and worth sending: only H.264 can be analyzed, and a codec
+            Optional, and worth sending: only H.264, H.265 and VP9 can be analyzed, and a codec
             named here that cannot be is refused before a record exists or an
             upload slot is spent. A codec we do not recognise is never a refusal
             -- it simply proceeds to the server-side check on `complete`.
@@ -961,9 +961,21 @@ components:
       additionalProperties: false
       required: [text, char_start, char_end]
       properties:
-        text: { type: string }
-        char_start: { type: integer, minimum: 0 }
-        char_end: { type: integer, minimum: 0 }
+        text:
+          type: string
+          description: The prompt text this finding is about, copied exactly.
+        char_start:
+          type: integer
+          minimum: 0
+          description: >-
+            Zero-based position in the prompt, as sent, where `text` starts.
+            Counted in UTF-16 code units, the same as JavaScript string indexes.
+        char_end:
+          type: integer
+          minimum: 0
+          description: >-
+            Position just after the last character of `text`, so
+            `prompt.slice(char_start, char_end) === text`.
     Glitch:
       description: >-
         One finding. Which fields it carries depends on `type`, so branch on that
@@ -1036,15 +1048,17 @@ components:
         severity:
           type: integer
           minimum: 1
-          maximum: 5
+          maximum: 4
           description: >-
-            How far a prompt requirement was from being realized: `6 - score`, so
-            1 is a minor mismatch and 5 means the requirement is absent entirely.
-            It reads in the OPPOSITE direction from a score, which is the one
-            thing worth getting right before you threshold on it.
+            How far a prompt requirement was from being realized, from 1 to 4.
+            Higher is worse: 1 is a minor mismatch (mostly matches), 2 a clear
+            mismatch (partly matches), 3 barely matches, and 4 means missing,
+            contradicted, or not checkable against the video. It reads in the
+            OPPOSITE direction from a score, which is the one thing worth getting
+            right before you threshold on it.
 
-            This is also the number our own reporting threshold reads, so a
-            finding you receive is by definition one that cleared it.
+            A requirement the video fully matches is not reported, so every
+            finding you receive is a mismatch of some degree.
 
             There is deliberately no `confidence` beside it. That is the model's
             certainty about its own answer -- a different axis, not stable across
@@ -1148,7 +1162,13 @@ components:
       required: [video_seconds, billable_units]
       properties:
         video_seconds: { type: number, minimum: 0 }
-        billable_units: { type: number, minimum: 0 }
+        billable_units:
+          type: number
+          minimum: 0
+          description: >-
+            What this evaluation was charged, in credits (one credit is $0.01),
+            after any promotional discount. Can carry up to 4 decimals: an
+            8-second `galileo-pm` video at list price is `0.5334` ($0.005334).
     DetectorError:
       type: object
       additionalProperties: false
@@ -1432,13 +1452,15 @@ components:
         credits:
           type: number
           description: >-
-            Balance in credits — the stored integer, and the unit that moves.
-            One credit is one cent.
+            Balance in credits. One credit is $0.01. Can carry up to 4 decimals
+            (a ten-thousandth of a credit is $0.000001), because some runs are
+            billed in fractions of a cent.
         usd:
           type: string
           description: >-
-            The same balance as money, e.g. "10.00". Credits are what a client
-            should compute with; this is what it should show a person.
+            The same balance as money, e.g. "10.00": always 2 decimals, rounded
+            down to the cent. Credits are what a client should compute with;
+            this is what it should show a person.
           example: "10.00"
         unlimited: { type: boolean }
         limits:
@@ -1566,8 +1588,9 @@ components:
           description: >-
             What one second of clip costs for the whole analysis, whichever
             detectors run — 1 credit ($0.01) per second on the current card.
-            The price of a run is this times the clip's duration rounded UP to
-            a whole second, floored at `minimum`. Like `flat_per_run` it is the
+            The price of a run is this times the clip's duration rounded to
+            the nearest whole second (at least 1), rounded to a whole credit
+            and floored at `minimum`. Like `flat_per_run` it is the
             whole price: the per-detector fields and the cache multiplier stop
             applying. Check `flat_per_run` first, then this, and only then the
             per-detector fields.
@@ -1580,13 +1603,33 @@ components:
             whole price and is checked before every other field: the clip's
             duration rounded to the nearest whole second (at least 1), times
             this rate, rounded up to a whole credit, never below 1 credit. `galileo-pm` is $0.04 per minute of clip
-            (`0.04 * 100 / 60` credits per second), so any clip up to 15 seconds
-            costs 1 credit ($0.01).
+            (`0.04 * 100 / 60` credits per second), so on such a card any clip
+            up to 15 seconds costs 1 credit ($0.01). When
+            `exact_per_run_by_model` is `true`, the round-up to a whole credit
+            and the 1-credit floor do not apply; see that field.
+        exact_per_run_by_model:
+          type: boolean
+          description: >-
+            When `true`, a run priced by `per_second_per_run_by_model` is billed
+            on its exact length: the clip's duration rounded to the nearest
+            whole second (at least 1), times the model's rate, rounded up to
+            the next $0.000001 (0.0001 credit). There is no round-up to a whole
+            credit and no 1-credit minimum. For `galileo-pm` a 5-second clip is
+            0.3334 credits ($0.003334) and an 8-second clip 0.5334 credits
+            ($0.005334). Charged amounts and balances can therefore carry up to
+            4 decimals in credits. Absent means the round-up rule in
+            `per_second_per_run_by_model` applies. These rates are list
+            prices: a promotional discount, when one applies, is taken off
+            when the run is charged and shows in `usage.billable_units`.
     Credits:
       type: object
       required: [credits, usd, pricing, unlimited, per_generated_sec]
       properties:
-        credits: { type: number }
+        credits:
+          type: number
+          description: >-
+            Balance in credits. One credit is $0.01. Can carry up to 4
+            decimals. See Account.credits.
         usd:
           type: string
           description: The same balance as money, e.g. "10.00". See Account.usd.

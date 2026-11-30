@@ -118,7 +118,7 @@ test("submit a video and read back what Galileo found", billed, async () => {
     // The fields are per type now, not one shape with everything optional.
     if (g.type === "prompt_misalignment") {
       if (g.severity !== undefined) {
-        assert.ok(g.severity >= 1 && g.severity <= 5, `severity ${g.severity} out of range`);
+        assert.ok(g.severity >= 1 && g.severity <= 4, `severity ${g.severity} out of range`);
       }
       assert.ok(!("region" in g), "a prompt misalignment must not carry a region");
     } else {
