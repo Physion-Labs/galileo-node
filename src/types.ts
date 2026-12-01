@@ -19,7 +19,7 @@ type ExclusiveVideo<T = VideoSource> = T extends unknown
 export type VideoInput = ExclusiveVideo;
 export type EvaluationInput = Omit<Schemas["EvaluationRequestInput"], "video"> & { video: VideoInput };
 export type EvaluationCreateParams = Omit<Schemas["EvaluationCreate"], "input" | "model"> & {
-  /** Defaults to `galileo-pm`, the model the API offers to API keys. */
+  /** Defaults to `galileo2-pm`, the model the API offers to API keys. `galileo-pm`, its earlier name, is still accepted. */
   model?: Schemas["ModelId"];
   input: EvaluationInput;
 };
@@ -90,7 +90,7 @@ export type RateLimitDefinition = Schemas["RateLimitDefinition"];
 
 export type Model = Schemas["Model"];
 export type ModelId = Schemas["ModelId"];
-/** The model an evaluation ran: `galileo-pm`, or `galileo` on older evaluations. */
+/** The model an evaluation ran: `galileo2-pm` (also for runs submitted as `galileo-pm`), or `galileo` on older evaluations. */
 export type EvaluationModelId = Schemas["EvaluationModelId"];
 export type ModelBuild = Schemas["ModelBuild"];
 export type ModelList = Schemas["ModelList"];
