@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * List available models
-         * @description Returns the models and concrete builds you can use with this key. `data` lists each model you can name in `model`, with the detectors it runs: `galileo-pm`, which runs `prompt_misalignment` only.
+         * @description Returns the models and concrete builds you can use with this key. `data` lists each model you can name in `model`, with the detectors it runs: `galileo2-pm`, which runs `prompt_misalignment` only.
          */
         get: operations["listModels"];
         put?: never;
@@ -313,18 +313,18 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * @description The API model. `galileo-pm` checks prompt alignment only. It requires a nonblank prompt, runs only `prompt_misalignment`, and refuses `visual_glitch` in `glitch_types` with `400 unsupported_glitch_type`. It has its own price (`PricingRates.per_second_per_run_by_model`). Omitting `model` means `galileo-pm`.
+         * @description The API model. `galileo2-pm` checks prompt alignment only. `galileo-pm`, its earlier name, is still accepted and runs the same model; responses always name it `galileo2-pm`. It requires a nonblank prompt, runs only `prompt_misalignment`, and refuses `visual_glitch` in `glitch_types` with `400 unsupported_glitch_type`. It has its own price (`PricingRates.per_second_per_run_by_model`). Omitting `model` means `galileo2-pm`.
          *
-         *     `galileo-1.0` (and `galileo`), which adds visual-glitch detection, is available only to accounts with Galileo access, and is deliberately not in this enum: for every other account it is refused with `400 model_not_available` before anything is charged. An account with Galileo access may send it anyway, and `GET /v1/models` lists it for that account. An omitted `model` means `galileo-pm` for every account, with or without Galileo access.
-         * @default galileo-pm
+         *     `galileo-1.0` (and `galileo`), which adds visual-glitch detection, is available only to accounts with Galileo access, and is deliberately not in this enum: for every other account it is refused with `400 model_not_available` before anything is charged. An account with Galileo access may send it anyway, and `GET /v1/models` lists it for that account. An omitted `model` means `galileo2-pm` for every account, with or without Galileo access.
+         * @default galileo2-pm
          * @enum {string}
          */
-        ModelId: "galileo-pm";
+        ModelId: "galileo2-pm" | "galileo-pm";
         /**
-         * @description The model an evaluation ran. `galileo-pm` for every evaluation submitted with an API key since 2026-11-23; `galileo` appears on evaluations created earlier, or in the console.
+         * @description The model an evaluation ran. `galileo2-pm` for every evaluation submitted with an API key since 2026-11-23 (including runs submitted as `galileo-pm`, its earlier name); `galileo` appears on evaluations created earlier, or in the console.
          * @enum {string}
          */
-        EvaluationModelId: "galileo" | "galileo-pm";
+        EvaluationModelId: "galileo" | "galileo2-pm";
         /**
          * @description `visual_glitch` is available only to accounts with Galileo access. For every other account it is refused in `glitch_types` with `400 unsupported_glitch_type`, and never appears in a response.
          * @enum {string}
@@ -417,12 +417,12 @@ export interface components {
         VideoRef: components["schemas"]["VideoUrlRef"] | components["schemas"]["VideoUploadRef"] | components["schemas"]["VideoBase64Ref"];
         EvaluationRequestInput: {
             video: components["schemas"]["VideoRef"];
-            /** @description What the video was meant to show. Omit it for visual-glitch detection only. A nonblank prompt also enables prompt alignment by default. Required with `galileo-pm`, which checks prompt alignment only: a missing or blank prompt is refused with `400 missing_prompt`. Up to 500 words (whitespace-delimited); no `maxLength` is declared because the limit is counted in words, not characters. */
+            /** @description What the video was meant to show. Omit it for visual-glitch detection only. A nonblank prompt also enables prompt alignment by default. Required with `galileo2-pm`, which checks prompt alignment only: a missing or blank prompt is refused with `400 missing_prompt`. Up to 500 words (whitespace-delimited); no `maxLength` is declared because the limit is counted in words, not characters. */
             prompt?: string;
         };
         /**
          * @example {
-         *       "model": "galileo-pm",
+         *       "model": "galileo2-pm",
          *       "input": {
          *         "video": {
          *           "url": "https://cdn.example.com/red-ball.mp4"
@@ -436,7 +436,7 @@ export interface components {
             input: components["schemas"]["EvaluationRequestInput"];
             /** @description Optional concrete serving version pin; separate from the public model name. */
             model_version?: string;
-            /** @description Detectors to run. Defaults to those supported by the supplied prompt and the chosen model. Only detectors the model runs are accepted (its `detectors` in `GET /v1/models`): `visual_glitch` with `galileo-pm`, or from an account without Galileo access, is refused with `400 unsupported_glitch_type`. */
+            /** @description Detectors to run. Defaults to those supported by the supplied prompt and the chosen model. Only detectors the model runs are accepted (its `detectors` in `GET /v1/models`): `visual_glitch` with `galileo2-pm`, or from an account without Galileo access, is refused with `400 unsupported_glitch_type`. */
             glitch_types?: components["schemas"]["GlitchType"][];
             /** @description JSON metadata echoed on the evaluation; at most 8192 serialized bytes. */
             metadata?: {
@@ -606,7 +606,7 @@ export interface components {
         };
         EvaluationUsage: {
             video_seconds: number;
-            /** @description What this evaluation was charged, in credits (one credit is $0.01), after any promotional discount. Can carry up to 4 decimals: an 8-second `galileo-pm` video at list price is `0.5334` ($0.005334). */
+            /** @description What this evaluation was charged, in credits (one credit is $0.01), after any promotional discount. Can carry up to 4 decimals: an 8-second `galileo2-pm` video at list price is `0.5334` ($0.005334). */
             billable_units: number;
         };
         DetectorError: {
@@ -718,7 +718,7 @@ export interface components {
             requests_per_min: number;
             window_sec: number;
             max_concurrent_jobs: number;
-            /** @description Not returned to API keys, whose `max_concurrent_jobs` is already the `galileo-pm` allowance. Present for console sessions when the deployment offers more than one model with its own allowance. */
+            /** @description Not returned to API keys, whose `max_concurrent_jobs` is already the `galileo2-pm` allowance. Present for console sessions when the deployment offers more than one model with its own allowance. */
             max_concurrent_jobs_by_model?: {
                 [key: string]: number;
             };
@@ -769,7 +769,7 @@ export interface components {
         };
         /**
          * @example {
-         *       "id": "galileo-pm",
+         *       "id": "galileo2-pm",
          *       "object": "model",
          *       "version": null,
          *       "detectors": [
@@ -787,7 +787,7 @@ export interface components {
          *     }
          */
         Model: {
-            /** @description An account without Galileo access sees `galileo-pm` only. Accounts with Galileo access also see `galileo`, so a client must not reject it. */
+            /** @description An account without Galileo access sees `galileo2-pm` only. Accounts with Galileo access also see `galileo`, so a client must not reject it. */
             id: components["schemas"]["EvaluationModelId"];
             /** @constant */
             object: "model";
@@ -796,7 +796,7 @@ export interface components {
              *     Null when the version belongs to the cluster serving the model: answering from our side would mean publishing a number nobody checked. Nothing keys a run on this -- an evaluation carries its own `model_version`, taken from the submission that resolved it, and that is the one to read.
              */
             version: string | null;
-            /** @description The detectors this model runs, and so the values its `glitch_types` may take. `["prompt_misalignment"]` for `galileo-pm`. */
+            /** @description The detectors this model runs, and so the values its `glitch_types` may take. `["prompt_misalignment"]` for `galileo2-pm`. */
             detectors: components["schemas"]["GlitchType"][];
             input: {
                 formats: string[];
@@ -826,11 +826,11 @@ export interface components {
             flat_per_run?: number;
             /** @description What one second of clip costs for the whole analysis, whichever detectors run — 1 credit ($0.01) per second on the current card. The price of a run is this times the clip's duration rounded to the nearest whole second (at least 1), rounded to a whole credit and floored at `minimum`. Like `flat_per_run` it is the whole price: the per-detector fields and the cache multiplier stop applying. Check `flat_per_run` first, then this, and only then the per-detector fields. */
             per_second_per_run?: number;
-            /** @description Credits per second of clip for a model with a price of its own, keyed by model. When the run's model is listed here, this is the whole price and is checked before every other field: the clip's duration rounded to the nearest whole second (at least 1), times this rate, rounded up to a whole credit, never below 1 credit. `galileo-pm` is $0.04 per minute of clip (`0.04 * 100 / 60` credits per second), so on such a card any clip up to 15 seconds costs 1 credit ($0.01). When `exact_per_run_by_model` is `true`, the round-up to a whole credit and the 1-credit floor do not apply; see that field. */
+            /** @description Credits per second of clip for a model with a price of its own, keyed by model. When the run's model is listed here, this is the whole price and is checked before every other field: the clip's duration rounded to the nearest whole second (at least 1), times this rate, rounded up to a whole credit, never below 1 credit. `galileo2-pm` is $0.04 per minute of clip (`0.04 * 100 / 60` credits per second), so on such a card any clip up to 15 seconds costs 1 credit ($0.01). When `exact_per_run_by_model` is `true`, the round-up to a whole credit and the 1-credit floor do not apply; see that field. */
             per_second_per_run_by_model?: {
                 [key: string]: number;
             };
-            /** @description When `true`, a run priced by `per_second_per_run_by_model` is billed on its exact length: the clip's duration rounded to the nearest whole second (at least 1), times the model's rate, rounded up to the next $0.000001 (0.0001 credit). There is no round-up to a whole credit and no 1-credit minimum. For `galileo-pm` a 5-second clip is 0.3334 credits ($0.003334) and an 8-second clip 0.5334 credits ($0.005334). Charged amounts and balances can therefore carry up to 4 decimals in credits. Absent means the round-up rule in `per_second_per_run_by_model` applies. These rates are list prices: a promotional discount, when one applies, is taken off when the run is charged and shows in `usage.billable_units`. */
+            /** @description When `true`, a run priced by `per_second_per_run_by_model` is billed on its exact length: the clip's duration rounded to the nearest whole second (at least 1), times the model's rate, rounded up to the next $0.000001 (0.0001 credit). There is no round-up to a whole credit and no 1-credit minimum. For `galileo2-pm` a 5-second clip is 0.3334 credits ($0.003334) and an 8-second clip 0.5334 credits ($0.005334). Charged amounts and balances can therefore carry up to 4 decimals in credits. Absent means the round-up rule in `per_second_per_run_by_model` applies. These rates are list prices: a promotional discount, when one applies, is taken off when the run is charged and shows in `usage.billable_units`. */
             exact_per_run_by_model?: boolean;
         };
         Credits: {

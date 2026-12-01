@@ -8,7 +8,7 @@ import type { RequestOptions } from "../internal/options.js";
 import type { Evaluation, EvaluationCreateParams, LegacyEvaluationCreateParams, EvaluationList, EvaluationStatus } from "../types.js";
 
 /** The API requires `model` on a submission, and API keys can use only this one. */
-const DEFAULT_MODEL = "galileo-pm";
+const DEFAULT_MODEL = "galileo2-pm";
 
 /**
  * An evaluation stops changing at one of these.
@@ -231,7 +231,7 @@ export class Evaluations extends EvaluationResource {
 
   /**
    * Upload if needed, then submit. Does not wait for evaluation completion.
-   * `model` defaults to `galileo-pm`.
+   * `model` defaults to `galileo2-pm`.
    */
   async submit(params: EvaluationCreateParams, opts: SubmissionOptions = {}): Promise<Evaluation> {
     opts.signal?.throwIfAborted();

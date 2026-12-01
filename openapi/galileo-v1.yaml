@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   summary: Evaluate generated videos with Galileo.
   description: |
-    Submit generated videos for prompt-misalignment analysis (`galileo-pm`).
+    Submit generated videos for prompt-misalignment analysis (`galileo2-pm`).
     Accounts with Galileo access can also run `galileo-1.0`, which adds
     visual-glitch detection.
     Evaluation jobs run asynchronously. Retrieve a job until its status reaches
@@ -73,7 +73,7 @@ paths:
       description: >-
         Returns the models and concrete builds you can use with this key.
         `data` lists each model you can name in `model`, with the detectors it
-        runs: `galileo-pm`, which runs `prompt_misalignment` only.
+        runs: `galileo2-pm`, which runs `prompt_misalignment` only.
       tags: [Platform]
       responses:
         "200":
@@ -573,14 +573,16 @@ components:
   schemas:
     ModelId:
       type: string
-      enum: [galileo-pm]
-      default: galileo-pm
+      enum: [galileo2-pm, galileo-pm]
+      default: galileo2-pm
       description: >-
-        The API model. `galileo-pm` checks prompt alignment only. It requires a
+        The API model. `galileo2-pm` checks prompt alignment only. `galileo-pm`,
+        its earlier name, is still accepted and runs the same model; responses
+        always name it `galileo2-pm`. It requires a
         nonblank prompt, runs only `prompt_misalignment`, and refuses
         `visual_glitch` in `glitch_types` with `400 unsupported_glitch_type`.
         It has its own price (`PricingRates.per_second_per_run_by_model`).
-        Omitting `model` means `galileo-pm`.
+        Omitting `model` means `galileo2-pm`.
 
 
         `galileo-1.0` (and `galileo`), which adds visual-glitch detection, is
@@ -588,14 +590,15 @@ components:
         in this enum: for every other account it is refused with
         `400 model_not_available` before anything is charged. An account with
         Galileo access may send it anyway, and `GET /v1/models` lists it for
-        that account. An omitted `model` means `galileo-pm` for every account,
+        that account. An omitted `model` means `galileo2-pm` for every account,
         with or without Galileo access.
     EvaluationModelId:
       type: string
-      enum: [galileo, galileo-pm]
+      enum: [galileo, galileo2-pm]
       description: >-
-        The model an evaluation ran. `galileo-pm` for every evaluation
-        submitted with an API key since 2026-11-23; `galileo` appears on
+        The model an evaluation ran. `galileo2-pm` for every evaluation
+        submitted with an API key since 2026-11-23 (including runs submitted
+        as `galileo-pm`, its earlier name); `galileo` appears on
         evaluations created earlier, or in the console.
     GlitchType:
       type: string
@@ -796,7 +799,7 @@ components:
           description: >-
             What the video was meant to show. Omit it for visual-glitch detection
             only. A nonblank prompt also enables prompt alignment by default.
-            Required with `galileo-pm`, which checks prompt alignment only: a
+            Required with `galileo2-pm`, which checks prompt alignment only: a
             missing or blank prompt is refused with `400 missing_prompt`.
             Up to 500 words (whitespace-delimited); no `maxLength` is declared
             because the limit is counted in words, not characters.
@@ -823,14 +826,14 @@ components:
             Detectors to run. Defaults to those supported by the supplied prompt
             and the chosen model. Only detectors the model runs are accepted
             (its `detectors` in `GET /v1/models`): `visual_glitch` with
-            `galileo-pm`, or from an account without Galileo access, is refused
+            `galileo2-pm`, or from an account without Galileo access, is refused
             with `400 unsupported_glitch_type`.
         metadata:
           type: object
           additionalProperties: true
           description: JSON metadata echoed on the evaluation; at most 8192 serialized bytes.
       examples:
-        - model: galileo-pm
+        - model: galileo2-pm
           input:
             video:
               url: https://cdn.example.com/red-ball.mp4
@@ -1168,7 +1171,7 @@ components:
           description: >-
             What this evaluation was charged, in credits (one credit is $0.01),
             after any promotional discount. Can carry up to 4 decimals: an
-            8-second `galileo-pm` video at list price is `0.5334` ($0.005334).
+            8-second `galileo2-pm` video at list price is `0.5334` ($0.005334).
     DetectorError:
       type: object
       additionalProperties: false
@@ -1413,7 +1416,7 @@ components:
           additionalProperties: { type: integer, minimum: 1 }
           description: >-
             Not returned to API keys, whose `max_concurrent_jobs` is already
-            the `galileo-pm` allowance. Present for console sessions when the
+            the `galileo2-pm` allowance. Present for console sessions when the
             deployment offers more than one model with its own allowance.
         rate_limits:
           type: object
@@ -1490,7 +1493,7 @@ components:
       type: object
       required: [id, object, version, detectors, input]
       examples:
-        - id: galileo-pm
+        - id: galileo2-pm
           object: model
           version: null
           detectors: [prompt_misalignment]
@@ -1505,7 +1508,7 @@ components:
         id:
           $ref: "#/components/schemas/EvaluationModelId"
           description: >-
-            An account without Galileo access sees `galileo-pm` only. Accounts
+            An account without Galileo access sees `galileo2-pm` only. Accounts
             with Galileo access also see `galileo`, so a client must not reject
             it.
         object:
@@ -1525,7 +1528,7 @@ components:
           type: array
           description: >-
             The detectors this model runs, and so the values its `glitch_types`
-            may take. `["prompt_misalignment"]` for `galileo-pm`.
+            may take. `["prompt_misalignment"]` for `galileo2-pm`.
           items:
             $ref: "#/components/schemas/GlitchType"
         input:
@@ -1602,7 +1605,7 @@ components:
             keyed by model. When the run's model is listed here, this is the
             whole price and is checked before every other field: the clip's
             duration rounded to the nearest whole second (at least 1), times
-            this rate, rounded up to a whole credit, never below 1 credit. `galileo-pm` is $0.04 per minute of clip
+            this rate, rounded up to a whole credit, never below 1 credit. `galileo2-pm` is $0.04 per minute of clip
             (`0.04 * 100 / 60` credits per second), so on such a card any clip
             up to 15 seconds costs 1 credit ($0.01). When
             `exact_per_run_by_model` is `true`, the round-up to a whole credit
@@ -1614,7 +1617,7 @@ components:
             on its exact length: the clip's duration rounded to the nearest
             whole second (at least 1), times the model's rate, rounded up to
             the next $0.000001 (0.0001 credit). There is no round-up to a whole
-            credit and no 1-credit minimum. For `galileo-pm` a 5-second clip is
+            credit and no 1-credit minimum. For `galileo2-pm` a 5-second clip is
             0.3334 credits ($0.003334) and an 8-second clip 0.5334 credits
             ($0.005334). Charged amounts and balances can therefore carry up to
             4 decimals in credits. Absent means the round-up rule in
@@ -1678,13 +1681,13 @@ components:
         - prompt_too_long
         - prompt_refused
         - invalid_glitch_types
-        # 400. A real detector that the chosen model does not run (`galileo-pm`
+        # 400. A real detector that the chosen model does not run (`galileo2-pm`
         # asked for `visual_glitch`), or `visual_glitch` from an account without
         # Galileo access. Refused before anything is charged.
         - unsupported_glitch_type
         # 400. The model exists but is not available on the API
         # (`galileo-1.0` / `galileo`) to an account without Galileo access.
-        # `galileo-pm` is the API model. Refused
+        # `galileo2-pm` is the API model. Refused
         # before anything is charged.
         - model_not_available
         - video_too_long
