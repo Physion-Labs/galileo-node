@@ -266,6 +266,51 @@ test("but a 429 on create is still waited out — the server created nothing", a
   assert.equal(calls.length, 2);
 });
 
+// --- 529 service_overloaded waits like a 429 --------------------------------
+
+test("a 529 on create is waited out per Retry-After, then succeeds", async () => {
+  // A large inline b64_json body can meet a full server-side byte budget. The
+  // server charged nothing and said when to come back, so create (maxRetries 0)
+  // must still wait rather than throw.
+  const { fetch, calls } = scripted(
+    err(529, "service_overloaded", "busy", { "retry-after": "0.05" }),
+    json(201, { id: "eval_1", object: "evaluation", status: "queued" }),
+  );
+  const started = Date.now();
+  const ev = await client(fetch, { maxRetries: 0 }).evaluations.create({ video: { b64_json: "dmlkZW8=" } });
+  assert.equal(ev.id, "eval_1");
+  assert.equal(calls.length, 2);
+  assert.ok(Date.now() - started >= 40, "it waited for Retry-After before resending");
+});
+
+test("a 529 past the wait budget throws a RateLimitError carrying Retry-After", async () => {
+  const { fetch, calls } = scripted(err(529, "service_overloaded", "busy", { "retry-after": "30" }));
+  await assert.rejects(
+    () => client(fetch, { maxRetries: 2, rateLimitBudgetMs: 1_000 }).evaluations.create({ video: { b64_json: "dmlkZW8=" } }),
+    (e) => {
+      assert.ok(e instanceof RateLimitError);
+      assert.equal(e.status, 529);
+      assert.equal(e.code, "service_overloaded");
+      assert.equal(e.retryAfterMs, 30_000);
+      return true;
+    },
+  );
+  assert.equal(calls.length, 1, "a wait over budget is not taken, and 529 is not on the retry schedule");
+});
+
+test("529s with Retry-After: 0 are bounded by the same attempt count as 429s", async () => {
+  let calls = 0;
+  const fetch = async () => {
+    calls++;
+    return err(529, "service_overloaded", "busy", { "retry-after": "0" });
+  };
+  await assert.rejects(
+    () => client(fetch, { maxRetries: 2, maxRateLimitRetries: 3 }).account.credits(),
+    RateLimitError,
+  );
+  assert.equal(calls, 4, "one attempt plus three absorbed 529s, and no extra retries on top");
+});
+
 test("retry() IS retried, because it is idempotent on the run being retried", async () => {
   const { fetch, calls } = scripted(
     err(500, "internal"),

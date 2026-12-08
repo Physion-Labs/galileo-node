@@ -68,8 +68,10 @@ export class NotFoundError extends APIError {}
 export class InsufficientCreditsError extends APIError {}
 
 /**
- * Too many requests. Unlike the others this one clears by waiting, and
- * `retryAfterMs` says how long the server asked for.
+ * Too many requests (429), or the service is overloaded (529
+ * `service_overloaded`). Unlike the others this one clears by waiting, and
+ * `retryAfterMs` says how long the server asked for. Check `status` to tell
+ * the two apart.
  *
  * The client already waits and retries within its rate-limit budget, so seeing
  * this means the budget was exhausted rather than that nothing was tried.
@@ -148,7 +150,7 @@ export function errorFromResponse(
     headers,
   };
 
-  if (status === 429) {
+  if (status === 429 || status === 529) {
     return new RateLimitError({ ...init, retryAfterMs: retryAfterMs(headers) });
   }
   const Specific = BY_STATUS[status];

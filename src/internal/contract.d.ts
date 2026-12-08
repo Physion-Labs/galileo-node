@@ -125,8 +125,8 @@ export interface paths {
          *     `queued`. Retrieve it by ID until it reaches a terminal state.
          *
          *     The video may be at most 15 seconds and 50 MiB, H.264/AVC, H.265/HEVC or VP9
-         *     in an MP4, MOV or WebM container. The request body itself is capped at 2 MB, which only binds on
-         *     `b64_json` -- see `VideoRef`.
+         *     in an MP4, MOV or WebM container. This endpoint takes a request body of up to about 67 MB, enough
+         *     for a 50 MiB clip sent inline as `b64_json`; other endpoints are capped at 2 MB.
          */
         post: operations["createEvaluation"];
         delete?: never;
@@ -333,7 +333,7 @@ export interface components {
         /** @enum {string} */
         EvaluationStatus: "pending_clip" | "queued" | "processing" | "completed" | "partial" | "failed";
         /** @enum {string} */
-        DetectorStatus: "pending" | "reused" | "completed" | "failed" | "skipped";
+        DetectorStatus: "pending" | "completed" | "failed" | "skipped";
         /** @enum {string} */
         VideoStatus: "pending" | "processing" | "ready" | "failed";
         VideoCreate: {
@@ -399,8 +399,8 @@ export interface components {
         };
         VideoBase64Ref: {
             /**
-             * @description Base64-encoded MP4 bytes, sent inline with the request.
-             *     Bounded by the 2 MB request body limit, not by the 50 MB file limit: base64 costs a third more than the bytes it carries, so the largest clip that fits inline is roughly 1.5 MB. That is well under a typical 15-second render. Use `url` for anything larger -- a body over the limit is rejected with 413 `body_too_large`, which is raised by the body parser before any route runs. It is therefore not in this endpoint's error list: it can come back from any endpoint that takes a body, and it is permanent, so a retry of the same request is refused identically.
+             * @description Base64-encoded video bytes, sent inline with the request. Standard or URL-safe base64; a `data:video/mp4;base64,` prefix is accepted.
+             *     Up to the same 50 MiB file limit as the other two (about 67 MB as base64). The bytes are stored and checked exactly like an upload, so the same duration, size and codec limits apply. Send the header `Content-Length` (every HTTP client does unless it streams): a body without it is held to the 2 MB limit. A body over the limit is rejected with 413 `body_too_large`, which is permanent. When the service is busy with other large inline bodies it answers 529 `service_overloaded` with `Retry-After`; nothing is charged.
              */
             b64_json: string;
         };
@@ -412,7 +412,7 @@ export interface components {
          * @description How to give us the video. Exactly one of the three, and the choice is mostly about size.
          *     `upload_id` is the general answer: upload the file first (three calls, one of them straight to storage -- see `POST /v1/videos`) and reference it here. It is the only option that both reaches the 50 MB file limit and keeps the video private to your account.
          *     `url` is the shortcut when the video is already hosted somewhere we can GET. Note that it has to be publicly reachable; we send no credentials.
-         *     `b64_json` sends the bytes inline. Convenient for a small local file, but bounded by the request body limit rather than the file limit -- see `POST /v1/evaluations`.
+         *     `b64_json` sends the bytes inline in one call, up to the same 50 MiB limit. For many large files at once, `upload_id` uses less bandwidth (no base64 overhead) and can be retried without re-sending the clip.
          */
         VideoRef: components["schemas"]["VideoUrlRef"] | components["schemas"]["VideoUploadRef"] | components["schemas"]["VideoBase64Ref"];
         EvaluationRequestInput: {

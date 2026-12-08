@@ -46,10 +46,10 @@ export interface GalileoOptions {
   timeoutMs?: number;
   /** Attempts after the first, for failures that might not repeat. Default 2. */
   maxRetries?: number;
-  /** Total time to spend waiting out rate limits, per request. Default 60000. */
+  /** Total time to spend waiting out 429s and 529s, per request. Default 60000. */
   rateLimitBudgetMs?: number;
   /**
-   * How many 429s one request will absorb. Default 20.
+   * How many 429s and 529s one request will absorb. Default 20.
    *
    * Separate from `rateLimitBudgetMs` because a budget measured in sleep bounds
    * nothing when the server answers `Retry-After: 0`.
