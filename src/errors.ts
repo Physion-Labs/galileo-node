@@ -68,10 +68,8 @@ export class NotFoundError extends APIError {}
 export class InsufficientCreditsError extends APIError {}
 
 /**
- * Too many requests (429), or the service is overloaded (529
- * `service_overloaded`). Unlike the others this one clears by waiting, and
- * `retryAfterMs` says how long the server asked for. Check `status` to tell
- * the two apart.
+ * Too many requests. Unlike the others this one clears by waiting, and
+ * `retryAfterMs` says how long the server asked for.
  *
  * The client already waits and retries within its rate-limit budget, so seeing
  * this means the budget was exhausted rather than that nothing was tried.
@@ -84,6 +82,16 @@ export class RateLimitError extends APIError {
     this.retryAfterMs = init.retryAfterMs;
   }
 }
+
+/**
+ * 529 `service_overloaded`: the service is at capacity, not your quota.
+ *
+ * Extends `RateLimitError` because it wants the same handling: nothing was
+ * started or charged, `Retry-After` says when, and the client waits within the
+ * same budget. `instanceof RateLimitError` still matches; check for this class
+ * to tell the two apart.
+ */
+export class OverloadedError extends RateLimitError {}
 
 /** Our fault: 5xx, or a model that answered unusably. */
 export class ServerError extends APIError {}
@@ -150,8 +158,11 @@ export function errorFromResponse(
     headers,
   };
 
-  if (status === 429 || status === 529) {
+  if (status === 429) {
     return new RateLimitError({ ...init, retryAfterMs: retryAfterMs(headers) });
+  }
+  if (status === 529) {
+    return new OverloadedError({ ...init, retryAfterMs: retryAfterMs(headers) });
   }
   const Specific = BY_STATUS[status];
   if (Specific) return new Specific(init);

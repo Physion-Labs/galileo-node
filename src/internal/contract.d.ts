@@ -410,7 +410,7 @@ export interface components {
         };
         /**
          * @description How to give us the video. Exactly one of the three, and the choice is mostly about size.
-         *     `upload_id` is the general answer: upload the file first (three calls, one of them straight to storage -- see `POST /v1/videos`) and reference it here. It is the only option that both reaches the 50 MB file limit and keeps the video private to your account.
+         *     `upload_id` is the general answer: upload the file first (three calls, one of them straight to storage -- see `POST /v1/videos`) and reference it here. Nothing is sent twice when a request is retried, and a large file costs a third less on the wire than as base64.
          *     `url` is the shortcut when the video is already hosted somewhere we can GET. Note that it has to be publicly reachable; we send no credentials.
          *     `b64_json` sends the bytes inline in one call, up to the same 50 MiB limit. For many large files at once, `upload_id` uses less bandwidth (no base64 overhead) and can be retried without re-sending the clip.
          */
@@ -863,7 +863,7 @@ export interface components {
         /** @enum {string} */
         ErrorType: "invalid_request_error" | "authentication_error" | "rate_limit_error" | "api_error";
         /** @enum {string} */
-        ErrorCode: "invalid_body" | "unknown_model" | "missing_video" | "missing_prompt" | "prompt_too_long" | "prompt_refused" | "invalid_glitch_types" | "unsupported_glitch_type" | "model_not_available" | "video_too_long" | "invalid_video" | "body_too_large" | "not_found" | "not_implemented" | "insufficient_credits" | "missing_api_key" | "invalid_api_key" | "unauthenticated" | "rate_limited" | "concurrency_limit" | "internal_error" | "model_unavailable" | "video_unfetchable" | "model_output_invalid" | "model_timeout" | "run_abandoned";
+        ErrorCode: "invalid_body" | "unknown_model" | "missing_video" | "missing_prompt" | "prompt_too_long" | "prompt_refused" | "invalid_glitch_types" | "unsupported_glitch_type" | "model_not_available" | "video_too_long" | "invalid_video" | "body_too_large" | "not_found" | "not_implemented" | "insufficient_credits" | "missing_api_key" | "invalid_api_key" | "unauthenticated" | "rate_limited" | "concurrency_limit" | "internal_error" | "service_overloaded" | "model_unavailable" | "video_unfetchable" | "model_output_invalid" | "model_timeout" | "run_abandoned";
         Error: {
             type: components["schemas"]["ErrorType"];
             code: components["schemas"]["ErrorCode"];
@@ -918,6 +918,16 @@ export interface components {
                 "X-RateLimit-Limit": components["headers"]["RateLimitLimit"];
                 "X-RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
                 "X-RateLimit-Reset": components["headers"]["RateLimitReset"];
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The service is at capacity, for example with other large inline `b64_json` bodies, and did not take this request. Nothing was charged. Send it again after `Retry-After` seconds. */
+        Overloaded: {
+            headers: {
                 "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
@@ -1171,6 +1181,7 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
             502: components["responses"]["BadGateway"];
             504: components["responses"]["GatewayTimeout"];
+            529: components["responses"]["Overloaded"];
         };
     };
     retrieveEvaluation: {

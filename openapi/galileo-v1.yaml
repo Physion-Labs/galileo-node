@@ -164,6 +164,8 @@ paths:
           $ref: "#/components/responses/InsufficientCredits"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "529":
+          $ref: "#/components/responses/Overloaded"
         "500":
           $ref: "#/components/responses/InternalServerError"
         "502":
@@ -546,6 +548,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
+    Overloaded:
+      description: >-
+        The service is at capacity, for example with other large inline
+        `b64_json` bodies, and did not take this request. Nothing was charged.
+        Send it again after `Retry-After` seconds.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     InternalServerError:
       description: The API encountered an unexpected error.
       content:
@@ -774,8 +788,8 @@ components:
 
         `upload_id` is the general answer: upload the file first (three calls,
         one of them straight to storage -- see `POST /v1/videos`) and reference
-        it here. It is the only option that both reaches the 50 MB file limit and
-        keeps the video private to your account.
+        it here. Nothing is sent twice when a request is retried, and a large
+        file costs a third less on the wire than as base64.
 
         `url` is the shortcut when the video is already hosted somewhere we can
         GET. Note that it has to be publicly reachable; we send no credentials.
@@ -1705,6 +1719,9 @@ components:
         - rate_limited
         - concurrency_limit
         - internal_error
+        # 529. This process is at capacity (event-loop load, or the inline
+        # base64 byte budget). Nothing charged; retry after `Retry-After`.
+        - service_overloaded
         - model_unavailable
         - video_unfetchable
         - model_output_invalid

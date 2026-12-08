@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import Galileo, {
   ConnectionError,
   InsufficientCreditsError,
+  OverloadedError,
   RateLimitError,
   ServerError,
 } from "../dist/index.js";
@@ -114,6 +115,7 @@ test("a 429 past the budget throws, and says how long the server asked for", asy
     () => client(fetch, { rateLimitBudgetMs: 1_000 }).account.retrieve(),
     (err) => {
       assert.ok(err instanceof RateLimitError);
+      assert.ok(!(err instanceof OverloadedError), "a 429 is your quota, not overload");
       assert.equal(err.retryAfterMs, 30_000);
       return true;
     },
@@ -283,12 +285,14 @@ test("a 529 on create is waited out per Retry-After, then succeeds", async () =>
   assert.ok(Date.now() - started >= 40, "it waited for Retry-After before resending");
 });
 
-test("a 529 past the wait budget throws a RateLimitError carrying Retry-After", async () => {
+test("a 529 past the wait budget throws an OverloadedError carrying Retry-After", async () => {
   const { fetch, calls } = scripted(err(529, "service_overloaded", "busy", { "retry-after": "30" }));
   await assert.rejects(
     () => client(fetch, { maxRetries: 2, rateLimitBudgetMs: 1_000 }).evaluations.create({ video: { b64_json: "dmlkZW8=" } }),
     (e) => {
-      assert.ok(e instanceof RateLimitError);
+      assert.ok(e instanceof OverloadedError);
+      assert.ok(e instanceof RateLimitError, "existing RateLimitError handlers still catch it");
+      assert.equal(e.name, "OverloadedError");
       assert.equal(e.status, 529);
       assert.equal(e.code, "service_overloaded");
       assert.equal(e.retryAfterMs, 30_000);
@@ -306,7 +310,7 @@ test("529s with Retry-After: 0 are bounded by the same attempt count as 429s", a
   };
   await assert.rejects(
     () => client(fetch, { maxRetries: 2, maxRateLimitRetries: 3 }).account.credits(),
-    RateLimitError,
+    OverloadedError,
   );
   assert.equal(calls, 4, "one attempt plus three absorbed 529s, and no extra retries on top");
 });
