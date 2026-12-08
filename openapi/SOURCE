@@ -12,6 +12,6 @@
 # one change that would make the two silently disagree.
 
 repo   = Physion-Labs/PhysionWebapps
-commit = 0725f2a6428a8b8c087fe162fe5b207d00b274a3
+commit = 562bd98c5bd12d5136cd407f37de1b69346b2210
 path   = openapi/galileo-v1.yaml
-sha256 = 8df9764192c6062b24d941777a1e5399a6f197e71ef0c627b17701c84adc79a4
+sha256 = 982a9f288eb7bae2401fa04178d6cbcf532cb8fa8f51e5a97ae46bdbd675935f

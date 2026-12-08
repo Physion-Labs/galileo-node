@@ -24,6 +24,7 @@ export {
   NotFoundError,
   InsufficientCreditsError,
   RateLimitError,
+  OverloadedError,
   ServerError,
   ConnectionError,
   PollTimeoutError,

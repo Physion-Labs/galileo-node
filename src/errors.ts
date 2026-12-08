@@ -83,6 +83,16 @@ export class RateLimitError extends APIError {
   }
 }
 
+/**
+ * 529 `service_overloaded`: the service is at capacity, not your quota.
+ *
+ * Extends `RateLimitError` because it wants the same handling: nothing was
+ * started or charged, `Retry-After` says when, and the client waits within the
+ * same budget. `instanceof RateLimitError` still matches; check for this class
+ * to tell the two apart.
+ */
+export class OverloadedError extends RateLimitError {}
+
 /** Our fault: 5xx, or a model that answered unusably. */
 export class ServerError extends APIError {}
 
@@ -150,6 +160,9 @@ export function errorFromResponse(
 
   if (status === 429) {
     return new RateLimitError({ ...init, retryAfterMs: retryAfterMs(headers) });
+  }
+  if (status === 529) {
+    return new OverloadedError({ ...init, retryAfterMs: retryAfterMs(headers) });
   }
   const Specific = BY_STATUS[status];
   if (Specific) return new Specific(init);

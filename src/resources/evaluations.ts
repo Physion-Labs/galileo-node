@@ -49,9 +49,9 @@ export class EvaluationResource {
       // where the run may already exist and already be paid for. Retrying then
       // does not recover the request; it buys the same evaluation twice.
       //
-      // Rate limiting is unaffected: a 429 is the server declining to create
-      // anything, which is knowledge rather than ambiguity, so the transport's
-      // 429 wait still applies here and is bounded separately.
+      // Rate limiting is unaffected: a 429 or 529 is the server declining to
+      // create anything, which is knowledge rather than ambiguity, so the
+      // transport's rate-limit wait still applies here and is bounded separately.
       //
       // `retry()` below is the opposite case and IS retried — it is idempotent
       // on the run being retried.

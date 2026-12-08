@@ -155,6 +155,7 @@ test("the two clients export the same error names", async () => {
     "NotFoundError",
     "InsufficientCreditsError",
     "RateLimitError",
+    "OverloadedError",
     "ServerError",
     "ConnectionError",
     "PollTimeoutError",

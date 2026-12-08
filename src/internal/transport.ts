@@ -22,7 +22,7 @@ export interface TransportOptions {
    */
   maxRetries?: number;
   /**
-   * Total time to spend waiting out 429s, per request. Default 60s.
+   * Total time to spend waiting out 429s and 529s, per request. Default 60s.
    *
    * Deliberately a separate budget from `maxRetries`, because a rate-limit reply
    * is flow control rather than failure. Charged to the retry count, a batch
@@ -32,7 +32,7 @@ export interface TransportOptions {
    */
   rateLimitBudgetMs?: number;
   /**
-   * How many 429s one request will absorb before giving up. Default 20.
+   * How many 429s and 529s one request will absorb before giving up. Default 20.
    *
    * A budget measured in SLEEP does not bound anything when the sleeps are zero.
    * `Retry-After: 0` is a legal answer — and a proxy or a misconfigured limiter
@@ -201,7 +201,11 @@ export class Transport {
 
       // Rate limiting draws on its own budget, so a long queue does not consume
       // the attempts reserved for failures that might not repeat.
-      if (res.status === 429) {
+      //
+      // 529 (`service_overloaded`) takes the same path and stays out of
+      // RETRYABLE_STATUS: the server says when to come back and tells every
+      // client the same thing at once, so our own backoff curve would be wrong.
+      if (res.status === 429 || res.status === 529) {
         const wait = retryAfterMs(res.headers) ?? backoffMs(attempt + 1);
         // Three bounds, and each closes a hole the others leave open:
         //   · the count stops a `Retry-After: 0` loop, where no time is spent;
