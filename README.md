@@ -81,7 +81,7 @@ is a copy of the API's OpenAPI description, and every type in `src/types.ts` is 
 alias into types generated from it — so a field cannot be wrong here without being
 wrong in the contract.
 
-`openapi/SOURCE` records which upstream revision the copy is.
+`openapi/SOURCE` records the SHA-256 checksum of the contract copy.
 `pnpm contract:check` fails if the copy has been edited locally, or if the
 generated types are not what the contract produces.
 
